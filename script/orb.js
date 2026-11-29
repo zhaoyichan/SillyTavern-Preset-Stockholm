@@ -35,6 +35,30 @@
   }
 
 /* ==========================================================================
+ * v3.0：悬浮球显示开关（两个球各一个，互不影响）
+ *   入口放在「脚本更新」对话框里（面板上的更新按钮 / 底部更新按钮都能进）。
+ *     sk_orb_hide   = 1 → 隐藏斯德哥尔摩状态球自己
+ *     sk_pm_hideorb = 1 → 隐藏预设管理器那颗球
+ *   两个键都是明文 localStorage，另一条脚本也能读；改完立即生效，不用重开酒馆。
+ *   ★ 状态球藏起来后自己就点不开面板了 —— 恢复入口放在管理器「关于」页，
+ *     这里绝不做成「一藏就再也找不回」。
+ * ========================================================================== */
+var HIDE_ORB_KEY = "sk_orb_hide", HIDE_PM_KEY = "sk_pm_hideorb";
+function hideGet(k){ try{ return localStorage.getItem(k)==="1"; }catch(e){ return false; } }
+function hideSet(k,on){ try{ localStorage.setItem(k,on?"1":"0"); }catch(e){} }
+function hideSelfApply(){
+  try{ var o=Q("orb"); if(o&&o.style) o.style.display=hideGet(HIDE_ORB_KEY)?"none":""; }catch(e){}
+}
+function hidePmApply(){
+  try{
+    var h=pdoc.getElementById("sk-pm-host");
+    var o=(h&&h.shadowRoot)?h.shadowRoot.getElementById("orb"):null;
+    if(o&&o.style) o.style.display=hideGet(HIDE_PM_KEY)?"none":"";
+  }catch(e){}
+}
+function hideApplyAll(){ hideSelfApply(); hidePmApply(); }
+
+/* ==========================================================================
  * 斯德哥尔摩 · 状态采集器
  * 从最新 AI 楼层的原始正文里抠出 <state> / <anchor>，切成结构化数据。
  * 纯函数，无 DOM 依赖 —— 浏览器插件与 node 测试都能直接跑。
@@ -2101,7 +2125,7 @@ function claimHtml(){
      "preset": {"version":"v1.9","file":"preset/斯德哥尔摩症_v1.9.json","changelog":["…"]},
      "script": {"version":"v1.0","file":"script/斯德哥尔摩·状态球.js","changelog":["…"]}
    }                                                                        */
-var ORB_VER="v2.9";                 /* ← 本脚本自己的版本号，改这里＝改版本 */
+var ORB_VER="v3.0";                 /* ← 本脚本自己的版本号，改这里＝改版本 */
 var REMOTE = {
   base:"https://raw.githubusercontent.com/zhaoyichan/SillyTavern-Preset-Stockholm/main",
   mf:null,          /* 索引 */
@@ -2295,6 +2319,15 @@ function openUpdate(stage, arg){
       +'<button id="impPreset" class="gy">'+icon('merge','sm')+'导入预设文件</button>'
       +'<button id="impScript" class="gy">'+icon('down','sm')+'导入脚本文件</button></div>'
       +'</div>'
+      /* v3.0：两个球各一个独立开关 —— 开关只写 localStorage，不碰脚本库 */
+      +'<div class="aside" style="margin-top:10px">'
+      +'<div class="as-hd">悬浮球开关（两个独立）</div>'
+      +'<label style="display:flex;align-items:center;gap:7px;padding:6px 0;font-size:12px;color:var(--ink2);cursor:pointer">'
+      +'<input type="checkbox" id="hideSelf"><span>隐藏斯德哥尔摩状态球</span></label>'
+      +'<label style="display:flex;align-items:center;gap:7px;padding:6px 0;font-size:12px;color:var(--ink2);cursor:pointer">'
+      +'<input type="checkbox" id="hidePm"><span>隐藏预设管理器球</span></label>'
+      +'<p style="font-size:11px;color:var(--ink3);margin:4px 0 0">关掉后不重开酒馆也生效；状态球关掉后，可从管理器「关于」页恢复。</p>'
+      +'</div>'
       +'<div class="bt"><button id="upCancel">取消</button><button class="go" id="upCheck">检查更新</button></div>';
     dlg.querySelectorAll(".chan").forEach(function(el){
       el.onclick=function(){
@@ -2308,6 +2341,27 @@ function openUpdate(stage, arg){
     Q("impPreset").onclick=importPresetFile;
     Q("impScript").onclick=importScriptFile;
     Q("upCancel").onclick=function(){mask.classList.remove("on");};
+    /* v3.0：两个隐藏开关；Q() 缺元素时返回占位 div，必须先验 checkbox 属性 */
+    (function bindHide(id,key,apply,name){
+      var el=Q(id);
+      if(!el || !("checked" in el)) return;
+      el.checked=hideGet(key);
+      el.onchange=function(){
+        hideSet(key,!!el.checked); apply();
+        toast((el.checked?"已隐藏":"已显示")+name);
+      };
+    })("hideSelf",HIDE_ORB_KEY,hideSelfApply,"斯德哥尔摩状态球");
+    (function bindHide(id,key,apply,name){
+      var el=Q(id);
+      if(!el || !("checked" in el)) return;
+      el.checked=hideGet(key);
+      el.onchange=function(){
+        hideSet(key,!!el.checked); apply();
+        /* 藏掉管理器球就自动打开菜单入口：两个球都藏了也必须还能找回管理器 */
+        if(el.checked) try{ localStorage.setItem("sk_pm_menu","1"); }catch(e){}
+        toast((el.checked?"已隐藏":"已显示")+name+(el.checked?" · 菜单入口已开":""));
+      };
+    })("hidePm",HIDE_PM_KEY,hidePmApply,"预设管理器球");
     Q("upCheck").onclick=function(){
       REMOTE.base=Q("repoIn").value.trim();
       try{ localStorage.setItem("sk_orb_repo", REMOTE.base); }catch(e){}
@@ -3505,6 +3559,10 @@ paintTheme();
 
 /* 恢复锁定状态 */
 try{setLock(localStorage.getItem("sk_orb_lock")==="1");}catch(e){setLock(false);}
+hideApplyAll();              /* v3.0：启动就按开关藏球，不等点开面板 */
+try{ win.addEventListener("storage",function(e){
+  if(e && (e.key===HIDE_ORB_KEY || e.key===HIDE_PM_KEY)) hideApplyAll();
+}); }catch(e){}
 gLoad();applyUI();          /* v1.3：读分组覆盖表 + 应用手机版/电脑版 */
 dragInit();avatarInit();gSync();vpWatch();renderList();updFoot();renderNow(SAMPLE);autoInit();updAutoInit();noticeInit();
 

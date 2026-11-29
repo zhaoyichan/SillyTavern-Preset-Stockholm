@@ -220,9 +220,23 @@
 (function () {
 "use strict";
 
-var APP = "预设管理器", VER = "v3.1";
+var APP = "预设管理器", VER = "v3.2";
 var PFX = "sk_pm_";                       /* localStorage 前缀 */
 var EXT = "sk_pm";                        /* 预设里的 extensions 字段名 */
+
+/* ── v3.2：悬浮球 / 魔法棒菜单开关 ──
+   sk_pm_hideorb = 1 → 藏自己的球（状态球脚本「脚本更新」页的开关也写这个键）
+   sk_pm_menu    = 1 → 把「预设管理器」加进输入框左边那个 #options 菜单
+   sk_orb_hide   = 1 → 藏状态球；管理器「关于」页提供恢复入口，避免藏了找不回。
+   开关只写 localStorage，不碰脚本库，改完当场生效。 */
+var PM_HIDE_KEY = PFX + "hideorb";
+var PM_MENU_KEY = PFX + "menu";
+var ORB_HIDE_KEY = "sk_orb_hide";
+function pmFlagGet(k){ try { return localStorage.getItem(k) === "1"; } catch(e){ return false; } }
+function pmFlagSet(k,on){ try { localStorage.setItem(k,on?"1":"0"); } catch(e){} }
+function pmOrbApply(){
+  try { var o = QI("orb"); if (o && o.style) o.style.display = pmFlagGet(PM_HIDE_KEY) ? "none" : ""; } catch(e){}
+}
 
 /* ── 环境：脚本跑在 iframe 里，真正的页面是 parent ── */
 var Env = (function () {
@@ -6235,6 +6249,50 @@ function closePanel() {
 }
 
 /* =====================================================================
+   v3.2：输入框左边那个系统菜单（#options）里的「预设管理器」入口
+   ★ 菜单是酒馆 index.html 里的静态 DOM，不要重建它，只插/摘我们自己的 <a>。
+   ★ 脚本跑在酒馆助手 iframe 里，必须用 pdoc（父页面）才有 #options。
+   ★ 每次点左边按钮时补一次：主题/皮肤重画菜单也不会丢这一项。
+   ===================================================================== */
+function pmMenuApply(){
+  try {
+    var menu = pdoc.querySelector("#options .options-content");
+    if (!menu) return;
+    var a = pdoc.getElementById("option_sk_pm");
+    var on = pmFlagGet(PM_MENU_KEY);
+    if (on && !a) {
+      a = pdoc.createElement("a");
+      a.id = "option_sk_pm";
+      a.innerHTML = '<i class="fa-lg fa-solid fa-list-check"></i><span>预设管理器</span>';
+      a.addEventListener("click", function (ev) {
+        try { ev.preventDefault(); ev.stopPropagation(); } catch (e0) {}
+        try { var op = pdoc.getElementById("options"); if (op) op.style.display = "none"; } catch (e1) {}
+        try { if (!panelOpen) openPanel(); } catch (e2) { errSave(ownErr(e2)); }
+      });
+      menu.appendChild(a);
+    } else if (!on && a) {
+      try { a.remove(); } catch (e3) { if (a.parentNode) a.parentNode.removeChild(a); }
+    }
+  } catch (e) {}
+}
+function pmMenuBind(){
+  try {
+    pdoc.addEventListener("click", function (ev) {
+      var t = ev && ev.target;
+      if (t && t.closest && t.closest("#options_button")) pmMenuApply();
+    }, true);
+  } catch (e) {}
+  try {
+    window.addEventListener("storage", function (e) {
+      if (!e) return;
+      if (e.key === PM_HIDE_KEY) { pmOrbApply(); toast(pmFlagGet(PM_HIDE_KEY)?"管理器球已隐藏":"管理器球已显示"); }
+      if (e.key === ORB_HIDE_KEY) { toast(pmFlagGet(ORB_HIDE_KEY)?"状态球已隐藏":"状态球已显示"); }
+      if (e.key === PM_MENU_KEY) { pmMenuApply(); toast(pmFlagGet(PM_MENU_KEY)?"菜单入口已开":"菜单入口已关"); }
+    });
+  } catch (e) {}
+}
+
+/* =====================================================================
    消息截图（2026-11-03 他拍板的完整需求）
      · 每条 AI 消息正下方横排三颗彩色图标：星＝收藏、相机＝整条消息截成图片、方块＝复制文字
        （v2.8 起；以前是气泡右侧竖排两个 + 灰底块）
@@ -8317,7 +8375,15 @@ function renderAbout() {
     +   (st.st === "same" ? '<button class="exb" data-updgo="1">重新覆盖</button>' : "")
     +   (bak ? '<button class="exb" data-updbak="1">回滚到 ' + esc(bak.v) + "</button>" : "")
     + "</div>"
-    + line;
+    + line
+    /* v3.2：魔法棒菜单入口 + 「藏了球还能找回」的逃生口 */
+    + '<div class="exlb1" style="margin-top:10px">入口 / 悬浮球</div>'
+    + '<div class="exseg">'
+    +   '<button class="exb' + (pmFlagGet(PM_MENU_KEY) ? " on" : "") + '" data-pmmenu="1">'
+    +     (pmFlagGet(PM_MENU_KEY) ? "魔法棒菜单：已开" : "魔法棒菜单：已关") + "</button>"
+    +   '<button class="exb" data-pmrestore="1">恢复两个悬浮球</button>'
+    + "</div>"
+    + '<div class="exhint">开了菜单入口后，点输入框左边那个按钮就能直接打开管理器；两个球各自独立开关在状态球「脚本更新」页里。</div>';
   if (st.chg && st.chg.length) {
     h += '<div class="exlb1">更新日志</div><div class="ablog">';
     for (var i = 0; i < st.chg.length; i++) {
@@ -8567,9 +8633,14 @@ function bootTail() {
   });
   bootStepRun("键盘高度", function () { kbWatch(); });
   bootStepRun("心跳", function () { vpWatch(); setInterval(tick, 2500); });
+  bootStepRun("球隐藏 / 菜单入口", function () { pmOrbApply(); pmMenuApply(); pmMenuBind(); });
   if (!ls("tipped", "")) {
     lsSet("tipped", "1");
-    setTimeout(function () { toast("点屏幕正中间的球打开预设管理器（拖动能换位置，会记住）"); }, 700);
+    setTimeout(function () {
+      toast(pmFlagGet(PM_MENU_KEY)
+        ? "点输入框左边那个按钮，菜单里有「预设管理器」"
+        : "点屏幕正中间的球打开预设管理器（拖动能换位置，会记住）");
+    }, 700);
   }
 }
 /* ② 事件：全部集中在这儿，一步一步记名，谁炸了一眼看得见 */
@@ -8801,6 +8872,23 @@ function bindAll() {
     if ((h = hit("data-updgo"))) { updInstall(); return; }
     if ((h = hit("data-updbak"))) {
       dlgOpen("回滚到上一个版本？", "会把脚本库里的管理器换回上一版，重开酒馆生效。", "回滚", updRollback);
+      return;
+    }
+    /* v3.2：魔法棒菜单入口开关 + 找回被藏起来的两个球 */
+    if ((h = hit("data-pmmenu"))) {
+      var on = !pmFlagGet(PM_MENU_KEY);
+      pmFlagSet(PM_MENU_KEY, on);
+      pmMenuApply(); render(); toast(on ? "输入框左边菜单里已加「预设管理器」" : "已从菜单里移除「预设管理器」");
+      return;
+    }
+    if ((h = hit("data-pmrestore"))) {
+      pmFlagSet(PM_HIDE_KEY, false); pmFlagSet(ORB_HIDE_KEY, false);
+      pmOrbApply();
+      try { var so = pdoc.getElementById("sk-orb-host");
+        var bo = so && so.shadowRoot ? so.shadowRoot.getElementById("orb") : null;
+        if (bo && bo.style) bo.style.display = "";
+      } catch (e) {}
+      render(); toast("两个悬浮球已恢复");
       return;
     }
     if ((h = hit("data-fvsel"))) {
