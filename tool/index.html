@@ -404,7 +404,7 @@ html.night .sheet .hd button.sv{background:linear-gradient(180deg,#3a3a42,#26283
       <div class="card">
         <div class="lb">版本号</div>
         <input id="pvIn" placeholder="自动">
-        <div class="hint" id="pvHint">载入预设后会自动判断（内容改了但版本号没升，发布时自动 +1）</div>
+        <div class="hint" id="pvHint">载入预设后会自动判断（内容改了但版本号没升，发布时自动 +1；3.9 → 4.1）</div>
         <div id="verBox"></div>
       </div>
 
@@ -520,16 +520,17 @@ html.night .sheet .hd button.sv{background:linear-gradient(180deg,#3a3a42,#26283
       </div>
 
       <div class="card">
-        <div class="lb">仓库</div>
+        <div class="lb">仓库（已锁定）</div>
         <div class="row">
-          <input id="owIn" placeholder="owner">
+          <input id="owIn" placeholder="owner" readonly>
           <span class="sl">/</span>
-          <input id="rpIn" placeholder="repo">
+          <input id="rpIn" placeholder="repo" readonly>
         </div>
         <div class="row" style="margin-top:9px">
           <span class="sl" style="flex:none">分支</span>
-          <input id="brIn" placeholder="main">
+          <input id="brIn" placeholder="main" readonly>
         </div>
+        <div class="hint">本发布台固定指向 zhaoyichan/SillyTavern-Preset-Stockholm @main，打开页面自动校准，无需填写；只需保存上面的 Token。</div>
       </div>
 
       <button class="secondary" id="bTest">测试连接</button>
@@ -614,7 +615,11 @@ function vparse(s){ var m=String(s==null?"":s).match(/v(\d+(?:\.\d+)*)\s*$/i); r
 function vbump(v){
   if(!v) return "v1.0";
   var p=v.replace(/^v/i,"").split(".");
-  p[p.length-1]=String(parseInt(p[p.length-1],10)+1);
+  var last=parseInt(p[p.length-1],10);
+  if(isNaN(last)) last=0;
+  /* 次版本到 9 进位到下一主版本的 .1（v3.9 → v4.1），不再出现 v3.10 */
+  if(p.length===2 && last===9) return "v"+(parseInt(p[0],10)+1)+".1";
+  p[p.length-1]=String(last+1);
   return "v"+p.join(".");
 }
 function slug(name){
@@ -639,14 +644,22 @@ function pickFile(accept,cb){
 /* ========================= 仓库设置 ========================= */
 var DEF_REPO={owner:"zhaoyichan", repo:"SillyTavern-Preset-Stockholm", branch:"main"};
 var GH={token:"", owner:DEF_REPO.owner, repo:DEF_REPO.repo, branch:DEF_REPO.branch};
-function ghLoad(){ try{ var s=localStorage.getItem("sk_pub_gh");
-  if(s){ var j=JSON.parse(s);
-    ["token","owner","repo","branch"].forEach(function(k){ if(j[k]!=null) GH[k]=j[k]; }); } }catch(e){} }
+function ghLoad(){
+  /* 仓库/分支锁定为本发布台对应仓库：浏览器里残留的旧配置不会再导致 404 */
+  GH.owner=DEF_REPO.owner; GH.repo=DEF_REPO.repo; GH.branch=DEF_REPO.branch;
+  try{ var s=localStorage.getItem("sk_pub_gh");
+    if(s){ var j=JSON.parse(s);
+      /* 只保留 token，owner/repo/branch 一律以本页默认值为准 */
+      if(j&&j.token!=null) GH.token=String(j.token);
+    } }catch(e){}
+  ghSave(); /* 顺手覆盖掉 localStorage 里可能存在的脏配置 */
+}
 function ghSave(){ try{ localStorage.setItem("sk_pub_gh",JSON.stringify(GH)); }catch(e){} }
 function ghFill(){ $("tkIn").value=GH.token; $("owIn").value=GH.owner;
-  $("rpIn").value=GH.repo; $("brIn").value=GH.branch||"main"; }
-function ghRead(){ GH.token=$("tkIn").value.trim(); GH.owner=$("owIn").value.trim();
-  GH.repo=$("rpIn").value.trim(); GH.branch=$("brIn").value.trim()||"main"; ghSave(); }
+  $("rpIn").value=GH.repo; $("brIn").value=GH.branch||"main";
+  ["owIn","rpIn","brIn"].forEach(function(id){ $(id).readOnly=true; }); }
+function ghRead(){ GH.token=$("tkIn").value.trim();
+  GH.owner=DEF_REPO.owner; GH.repo=DEF_REPO.repo; GH.branch=DEF_REPO.branch; ghSave(); }
 
 function api(p){ return "https://api.github.com/repos/"+encodeURIComponent(GH.owner)
   +"/"+encodeURIComponent(GH.repo)+p; }
