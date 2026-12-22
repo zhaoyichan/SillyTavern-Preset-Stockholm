@@ -369,7 +369,7 @@ html.night .sheet .hd button.sv{background:linear-gradient(180deg,#3a3a42,#26283
       <div class="row" style="gap:9px;margin-bottom:14px">
         <div class="search" style="flex:1;margin:0">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-          <input id="sch" placeholder="搜索条目名…">
+          <input id="sch" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="搜索条目名…">
         </div>
         <button class="btn ghost" id="aFold" style="flex:none;padding:11px 14px;font-size:13px">折叠</button>
       </div>
@@ -403,7 +403,7 @@ html.night .sheet .hd button.sv{background:linear-gradient(180deg,#3a3a42,#26283
 
       <div class="card">
         <div class="lb">版本号</div>
-        <input id="pvIn" placeholder="自动">
+        <input id="pvIn" autocomplete="off" placeholder="自动">
         <div class="hint" id="pvHint">载入预设后会自动判断（内容改了但版本号没升，发布时自动 +1；3.9 → 4.1）</div>
         <div id="verBox"></div>
       </div>
@@ -431,19 +431,19 @@ html.night .sheet .hd button.sv{background:linear-gradient(180deg,#3a3a42,#26283
       <div class="card">
         <div class="cap">公告内容</div>
         <div class="lb">标题</div>
-        <input id="ntTitle" placeholder="作者公告">
+        <input id="ntTitle" autocomplete="off" placeholder="作者公告">
         <div class="lb">正文（一句话说清原委）</div>
-        <input id="ntBody" placeholder="由于作者没有模型，不好测试。">
+        <input id="ntBody" autocomplete="off" placeholder="由于作者没有模型，不好测试。">
       </div>
 
       <div class="card">
         <div class="cap">群号 / 加群链接</div>
         <div class="lb">群号上方那行小字</div>
-        <input id="ntQlb" placeholder="新建了测试群 · QQ">
+        <input id="ntQlb" autocomplete="off" placeholder="新建了测试群 · QQ">
         <div class="lb">群号</div>
-        <input id="ntQnum" placeholder="458220931">
+        <input id="ntQnum" autocomplete="off" placeholder="458220931">
         <div class="lb">加群链接（留空就不显示「加群」按钮）</div>
-        <input id="ntQurl" placeholder="https://qm.qq.com/q/…">
+        <input id="ntQurl" autocomplete="off" placeholder="https://qm.qq.com/q/…">
         <div class="hint">QQ 群里点右上角 → 分享群 → 复制链接，粘进来就行</div>
       </div>
 
@@ -513,7 +513,7 @@ html.night .sheet .hd button.sv{background:linear-gradient(180deg,#3a3a42,#26283
       <div class="card">
         <div class="lb">GitHub Token</div>
         <div class="row">
-          <input id="tkIn" type="password" placeholder="github_pat_… 或 ghp_…">
+          <input id="tkIn" autocomplete="off" type="password" placeholder="github_pat_… 或 ghp_…">
           <button id="tkEye" class="btn ghost" style="flex:none;padding:11px 14px">显示</button>
         </div>
         <div class="hint">只存在这台手机的浏览器里，不会发去任何别的地方。<br>建议用细粒度 token：只勾这一个仓库的 Contents 读写。</div>
@@ -1919,6 +1919,7 @@ function initClock(){
   c.textContent=d.getHours()+":"+p(d.getMinutes());
 }
 function bindBtns(){
+  $("sch").value=""; /* 防止浏览器把历史网址自动填进搜索框 */
   $("aLoad").onclick=function(){ pickFile(".json,application/json",function(t,n){ loadFromText(t,n); }); };
   $("aPull").onclick=pullFromRepo;
   $("aFold").onclick=function(){
